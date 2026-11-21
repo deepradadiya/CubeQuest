@@ -1028,6 +1028,9 @@ const animationEngine = ( () => {
   
         this.progress = 1;
         this.value = 1;
+        // A slow frame can overshoot progress > 1; re-apply the final values after clamping
+        // (otherwise e.g. a button can end at a negative opacity and stay invisible).
+        if ( this.values !== null ) this.updateFromTo();
         this.onUpdate( this );
         this.onComplete( this );
         super.stop();      
@@ -3048,12 +3051,12 @@ const animationEngine = ( () => {
   
       const userVersion = localStorage.getItem( 'theCube_version' );
   
-      if ( ! userVersion || userVersion !== window.gameVersion ) {
+      if ( ! userVersion || userVersion !== window.version ) {
   
         this.clearGame();
         this.clearPreferences();
         this.migrateScores();
-        localStorage.setItem( 'theCube_version', window.gameVersion );
+        localStorage.setItem( 'theCube_version', window.version );
   
       }
   
@@ -3854,6 +3857,46 @@ const animationEngine = ( () => {
   
     }
   
+    // Mobile lifecycle: the clock must not keep running while the app is in the background.
+    pause() {
+
+      if ( this.state !== STATE.Playing || this.newGame || this.timerPaused ) return;
+      if ( ! animationEngine.animations[ this.timer.id ] ) return;
+
+      this.timer.stop();
+      localStorage.setItem( 'theCube_time', this.timer.deltaTime );
+      this.timerPaused = true;
+
+    }
+
+    resume() {
+
+      if ( ! this.timerPaused ) return;
+
+      this.timerPaused = false;
+      if ( this.state === STATE.Playing ) this.timer.start( true );
+
+    }
+
+    // Android back button: step out of the current screen. Returns false at the main menu.
+    back() {
+
+      if ( this.transition.activeTransitions > 0 ) return true;
+
+      switch ( this.state ) {
+
+        case STATE.Playing: this.game( HIDE ); return true;
+        case STATE.Prefs: this.prefs( HIDE ); return true;
+        case STATE.Theme: this.theme( HIDE ); return true;
+        case STATE.Stats: this.stats( HIDE ); return true;
+        case STATE.Complete: this.complete( HIDE ); return true;
+
+      }
+
+      return false;
+
+    }
+
     game( show ) {
   
       if ( show ) {

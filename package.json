@@ -1,0 +1,27 @@
+{
+  "name": "cube-quest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cube Quest - 3D twisty puzzle cube game (iOS & Android via Capacitor)",
+  "scripts": {
+    "build": "node scripts/build-web.js",
+    "sync": "npm run build && cap sync",
+    "assets": "node scripts/generate-icon.js && capacitor-assets generate --ios --android --iconBackgroundColor '#d1d5db' --splashBackgroundColor '#d1d5db'",
+    "serve": "npm run build && python3 -m http.server 8080 --directory www",
+    "ios": "npm run sync && cap open ios",
+    "android": "npm run sync && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/ios": "^8.6.2",
+    "@capacitor/splash-screen": "^8.0.2",
+    "three": "0.95.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.2",
+    "sharp": "^0.35.5"
+  }
+}

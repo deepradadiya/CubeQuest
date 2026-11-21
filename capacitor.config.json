@@ -1,0 +1,29 @@
+{
+  "appId": "com.cubequest.game",
+  "appName": "Cube Quest",
+  "webDir": "www",
+  "backgroundColor": "#d1d5db",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#d1d5db"
+  },
+  "android": {
+    "backgroundColor": "#d1d5db",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 300,
+      "backgroundColor": "#d1d5db",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "LIGHT",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

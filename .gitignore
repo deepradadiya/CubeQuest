@@ -1,0 +1,16 @@
+# dependencies & build output
+node_modules/
+www/
+.DS_Store
+
+# signing material - NEVER commit these
+*.keystore
+*.jks
+keystore.properties
+*.p12
+*.mobileprovision
+
+# local tool config
+android/local.properties
+.idea/
+.vscode/
