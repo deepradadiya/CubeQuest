@@ -1,0 +1,260 @@
+/* Player UI: level / streak HUD, daily challenge button, result card, profile + sign-in sheets.
+   Uses px (not rem): the game rescales its root font size with the screen. */
+
+#cq-root {
+  --ink: #070d15;
+  --muted: rgba(7, 13, 21, .52);
+  --line: rgba(7, 13, 21, .12);
+  --panel: #ffffff;
+  --blue: #41aac8;
+  --orange: #ff8c0a;
+  --green: #82ca38;
+  --red: #ef3923;
+
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 50;
+  pointer-events: none;
+  color: var(--ink);
+  font: 16px/1.2 "BungeeFont", sans-serif;
+}
+
+/* Everything that must stay clear of the notch / status bar / gesture bar lives in here
+   (absolute children are positioned from the padding edge, so padding on the root would not work). */
+.cq-safe {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  pointer-events: none;
+}
+
+/* :where() keeps these resets at zero specificity so the component rules below always win. */
+:where(#cq-root) * { line-height: 1.15; }   /* Bungee's default 'normal' line height is very tall */
+:where(#cq-root) button { -webkit-appearance: none; appearance: none; border: 0; background: none; color: inherit; cursor: pointer; }
+:where(#cq-root) svg { display: block; fill: currentColor; }
+
+/* ---- Menu HUD ------------------------------------------------------------------------------------ */
+
+.cq-hud {
+  position: absolute;
+  top: 10px; left: 12px; right: 12px;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  opacity: 0; transform: translateY(-8px);
+  transition: opacity .4s ease, transform .4s ease;
+}
+.cq-hud.is-visible { opacity: 1; transform: none; }
+.cq-hud.is-visible > * { pointer-events: auto; }
+
+.cq-chip {
+  display: flex; align-items: center; gap: 9px;
+  height: 44px; padding: 0 14px 0 6px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .78);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 1px 0 rgba(7, 13, 21, .06), 0 4px 14px rgba(7, 13, 21, .08);
+  text-align: left;
+}
+.cq-chip:active { transform: scale(.97); }
+
+.cq-badge {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--blue); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+}
+.cq-chip__text { display: flex; flex-direction: column; gap: 5px; }
+.cq-chip__title { font-size: 11px; letter-spacing: .4px; }
+.cq-chip__bar { width: 74px; }
+
+.cq-chip--streak { padding: 0 16px 0 12px; gap: 6px; }
+.cq-chip--streak svg { width: 24px; height: 24px; color: var(--orange); }
+.cq-chip--streak.is-off svg { color: rgba(7, 13, 21, .25); }
+.cq-chip--streak b { font-size: 18px; font-weight: normal; }
+
+.cq-bar { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.cq-bar > i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--blue); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+
+/* ---- Daily challenge button ----------------------------------------------------------------------- */
+
+.cq-daily {
+  position: absolute;
+  left: 50%; bottom: 10px;
+  min-width: 198px; height: 54px; padding: 0 22px;
+  border-radius: 27px;
+  background: var(--ink); color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  box-shadow: 0 6px 18px rgba(7, 13, 21, .28);
+  opacity: 0; transform: translate(-50%, 10px);
+  transition: opacity .4s ease, transform .4s ease;
+}
+.cq-daily.is-visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.cq-daily:active { transform: translate(-50%, 0) scale(.97); }
+.cq-daily__title { font-size: 14px; letter-spacing: .5px; }
+.cq-daily__sub { font-size: 9.5px; letter-spacing: .4px; opacity: .62; white-space: nowrap; }
+.cq-daily.is-done { background: rgba(7, 13, 21, .1); color: var(--ink); box-shadow: none; }
+.cq-daily.is-new::after {
+  content: ""; position: absolute; top: 5px; right: 9px;
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--orange); box-shadow: 0 0 0 3px var(--ink);
+}
+
+/* ---- Sheets (profile, sign-in, confirm) ------------------------------------------------------------ */
+
+.cq-backdrop {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background: rgba(7, 13, 21, .46);
+  display: flex; align-items: flex-end; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s ease;
+}
+.cq-backdrop.is-open { opacity: 1; pointer-events: auto; }
+
+.cq-panel {
+  position: relative;
+  width: 100%; max-width: 440px; max-height: 92%;
+  box-sizing: border-box;
+  padding: 22px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  border-radius: 26px 26px 0 0;
+  background: var(--panel);
+  overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  transform: translateY(100%);
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+}
+.cq-backdrop.is-open .cq-panel { transform: none; }
+
+@media (min-width: 700px), (max-height: 520px) {
+  .cq-backdrop { align-items: center; }
+  .cq-panel { border-radius: 26px; padding-bottom: 22px; max-height: 94%; transform: translateY(24px) scale(.98); }
+}
+
+.cq-close {
+  position: absolute; top: 12px; right: 12px;
+  width: 38px; height: 38px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--muted);
+}
+.cq-close svg { width: 22px; height: 22px; }
+
+.cq-h { font-size: 22px; letter-spacing: .3px; margin: 2px 40px 16px 0; }
+.cq-p { font: 500 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-transform: none; color: var(--muted); }
+.cq-p b { color: var(--ink); font-weight: 700; }
+.cq-small { font-size: 10.5px; letter-spacing: .4px; color: var(--muted); }
+
+.cq-who { display: flex; align-items: center; gap: 14px; margin: 4px 36px 18px 0; }
+.cq-who .cq-badge { width: 56px; height: 56px; font-size: 24px; flex: none; }
+.cq-who .cq-badge svg { width: 30px; height: 30px; }
+.cq-who__name { font-size: 16px; word-break: break-all; }
+.cq-who__name.is-id { font: 700 16px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-transform: none; }
+.cq-who__sub { margin-top: 5px; }
+
+.cq-level { margin-bottom: 18px; }
+.cq-level__row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 13px; }
+.cq-level .cq-bar { height: 10px; border-radius: 5px; }
+.cq-level .cq-bar > i { border-radius: 5px; }
+
+.cq-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.cq-stat { padding: 12px 14px; border-radius: 16px; background: rgba(7, 13, 21, .045); }
+.cq-stat b { display: block; font-size: 24px; font-weight: normal; margin-bottom: 6px; }
+.cq-stat b svg { display: inline-block; width: 20px; height: 20px; color: var(--orange); vertical-align: -3px; margin-right: 4px; }
+
+.cq-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; justify-items: center; margin: 10px 0 20px; }
+.cq-day { width: 28px; height: 28px; border-radius: 50%; background: rgba(7, 13, 21, .07); display: flex; align-items: center; justify-content: center; color: #fff; }
+.cq-day svg { width: 17px; height: 17px; }
+.cq-day.is-done { background: var(--orange); }
+.cq-day.is-today { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
+
+.cq-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 50px; border-radius: 25px;
+  background: var(--ink); color: #fff !important;
+  font-size: 14px; letter-spacing: .5px;
+}
+.cq-btn + .cq-btn { margin-top: 10px; }
+.cq-btn:active { transform: scale(.98); }
+.cq-btn[disabled] { opacity: .45; pointer-events: none; }
+.cq-btn--ghost { background: transparent; color: var(--ink) !important; box-shadow: inset 0 0 0 2px var(--line); }
+.cq-btn--danger { background: transparent; color: var(--red) !important; height: 40px; font-size: 11px; }
+.cq-row { display: flex; gap: 10px; }
+.cq-row .cq-btn { margin-top: 0; }
+.cq-link { display: block; width: 100%; padding: 12px 0 2px; font-size: 11px; letter-spacing: .4px; color: var(--muted) !important; text-align: center; }
+
+.cq-tabs { display: flex; padding: 4px; margin-bottom: 18px; border-radius: 16px; background: rgba(7, 13, 21, .06); }
+.cq-tabs button { flex: 1; height: 38px; border-radius: 12px; font-size: 12px; letter-spacing: .5px; color: var(--muted); }
+.cq-tabs button.is-active { background: var(--panel); color: var(--ink); box-shadow: 0 1px 4px rgba(7, 13, 21, .14); }
+
+.cq-field { display: block; margin-bottom: 12px; }
+.cq-field > span { display: block; margin-bottom: 6px; font-size: 10.5px; letter-spacing: .5px; color: var(--muted); }
+#cq-root input {
+  width: 100%; box-sizing: border-box; height: 50px; padding: 0 16px;
+  border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink);
+  font: 600 17px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-transform: none; -webkit-user-select: text; user-select: text;
+  -webkit-appearance: none; appearance: none; outline: none;
+}
+#cq-root input:focus { border-color: var(--blue); }
+
+.cq-msg { min-height: 18px; margin: 2px 0 12px; font: 600 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-transform: none; }
+.cq-msg.is-error { color: var(--red); }
+.cq-msg.is-ok { color: #4f9a14; }
+.cq-msg.is-info { color: var(--muted); }
+
+.cq-banner { padding: 12px 14px; margin-bottom: 14px; border-radius: 14px; background: rgba(255, 140, 10, .14); }
+
+/* ---- Result card ------------------------------------------------------------------------------------ */
+
+.cq-reward {
+  position: absolute; left: 50%; bottom: 10px;
+  width: calc(100% - 24px); max-width: 380px;
+  box-sizing: border-box; padding: 18px 18px 16px;
+  border-radius: 24px; background: #fff;
+  box-shadow: 0 10px 34px rgba(7, 13, 21, .22);
+  max-height: calc(100% - 20px); overflow-y: auto; touch-action: pan-y;
+  opacity: 0; transform: translate(-50%, 30px); pointer-events: none;
+  transition: opacity .35s ease, transform .45s cubic-bezier(.2, .8, .2, 1);
+}
+.cq-reward.is-open { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.cq-reward__top { display: flex; justify-content: space-between; align-items: center; }
+.cq-reward__head { font-size: 17px; }
+.cq-reward__time { font-size: 30px; margin: 2px 0 12px; }
+.cq-tag { display: inline-block; padding: 5px 9px; margin-left: 8px; border-radius: 9px; background: var(--green); color: #fff; font-size: 9.5px; vertical-align: 3px; }
+.cq-reward__xp { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 4px; }
+.cq-reward__xp b { font-size: 22px; font-weight: normal; color: var(--blue); }
+.cq-reward__lines { margin-bottom: 10px; }
+.cq-reward__lines div { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+.cq-reward .cq-bar { height: 10px; border-radius: 5px; margin: 8px 0 6px; }
+.cq-reward .cq-bar > i { border-radius: 5px; }
+.cq-levelup { display: none; margin: 10px 0 2px; padding: 9px; border-radius: 12px; background: var(--blue); color: #fff; text-align: center; font-size: 13px; letter-spacing: .6px; }
+.cq-levelup.is-on { display: block; animation: cq-pop .5s cubic-bezier(.2, 1.4, .4, 1); }
+.cq-streakrow { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; font-size: 13px; }
+.cq-streakrow svg { width: 26px; height: 26px; color: var(--orange); }
+.cq-reward .cq-days { margin: 10px 0 14px; }
+.cq-nudge { display: block; width: 100%; margin: 4px 0 12px; padding: 11px 12px; border-radius: 14px; background: rgba(255, 140, 10, .14); font-size: 10.5px; letter-spacing: .3px; line-height: 1.35; text-align: left; }
+
+@keyframes cq-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* The game's own "Complete!" text is replaced by the result card while it is open. */
+body.cq-reward-open .text--complete,
+body.cq-reward-open .text--best-time { visibility: hidden; }
+
+/* ---- Toast ------------------------------------------------------------------------------------------- */
+
+.cq-toast {
+  position: absolute; left: 50%; bottom: 80px; max-width: calc(100% - 40px);
+  padding: 12px 18px; border-radius: 18px;
+  background: var(--ink); color: #fff; font-size: 11px; letter-spacing: .4px; text-align: center;
+  opacity: 0; transform: translate(-50%, 10px); pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+}
+.cq-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- Landscape / short screens: keep the daily button clear of the game's own text ------------------- */
+
+@media (max-height: 520px) {
+  .cq-daily { left: auto; right: 62px; bottom: 8px; transform: translate(0, 10px); height: 46px; min-width: 170px; }
+  .cq-daily.is-visible, .cq-daily:active { transform: none; }
+  .cq-chip { height: 38px; }
+  .cq-reward { max-width: 460px; bottom: 6px; padding: 12px 16px; }
+  .cq-reward__time { font-size: 24px; margin-bottom: 6px; }
+}

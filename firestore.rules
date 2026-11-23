@@ -1,0 +1,24 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Each player's save lives at users/<their uid> and only that player can touch it.
+    match /users/{uid} {
+
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v', 'xp', 'solves', 'bestStreak', 'daily', 'updatedAt'])
+        && request.resource.data.xp is number && request.resource.data.xp >= 0 && request.resource.data.xp < 100000000
+        && request.resource.data.solves is number && request.resource.data.solves >= 0
+        && request.resource.data.bestStreak is number && request.resource.data.bestStreak >= 0
+        && request.resource.data.daily is map && request.resource.data.daily.size() <= 800;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

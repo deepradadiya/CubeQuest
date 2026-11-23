@@ -24,6 +24,31 @@
       "insetsHandling": "css",
       "style": "LIGHT",
       "initialViewportFitValueHint": "cover"
+    },
+    "FirebaseAuthentication": {
+      "providers": [
+        "phone"
+      ]
+    }
+  },
+  "experimental": {
+    "ios": {
+      "spm": {
+        "swiftToolsVersion": "6.1",
+        "packageOptions": {
+          "@capacitor-firebase/authentication": {
+            "symlink": true
+          },
+          "@capacitor-firebase/firestore": {
+            "symlink": true
+          }
+        },
+        "packageTraits": {
+          "@capacitor-firebase/authentication": [
+            "Lite"
+          ]
+        }
+      }
     }
   }
 }

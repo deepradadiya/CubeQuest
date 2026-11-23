@@ -743,6 +743,8 @@ const animationEngine = ( () => {
         this.game.saved = false;
         this.game.timer.reset();
         this.game.storage.clearGame();
+        this.game.mode = 'free';
+        this.game.dailyDate = null;
   
       }
   
@@ -1026,10 +1028,13 @@ const animationEngine = ( () => {
       else if ( this.progress <= 1 ) this.onUpdate( this );
       else {
   
+        // A slow frame can overshoot progress > 1, and the eased value there can be wildly off
+        // (e.g. -3.5 for Power.Out). Clamp, and make this last step exact so the deltas always sum to 1:
+        // otherwise a frame hitch rotates a cube layer by the wrong amount (corrupting the cube)
+        // or leaves a button at a negative opacity.
         this.progress = 1;
         this.value = 1;
-        // A slow frame can overshoot progress > 1; re-apply the final values after clamping
-        // (otherwise e.g. a button can end at a negative opacity and stay invisible).
+        this.delta = 1 - old;
         if ( this.values !== null ) this.updateFromTo();
         this.onUpdate( this );
         this.onComplete( this );
@@ -3080,8 +3085,23 @@ const animationEngine = ( () => {
         const gameCubeData = JSON.parse( localStorage.getItem( 'theCube_savedState' ) );
         const gameTime = parseInt( localStorage.getItem( 'theCube_time' ) );
   
+        const mode = localStorage.getItem( 'theCube_mode' ) === 'daily' ? 'daily' : 'free';
+  
         if ( ! gameCubeData || gameTime === null ) throw new Error();
-        if ( gameCubeData.size !== this.game.cube.sizeGenerated ) throw new Error();
+  
+        if ( gameCubeData.size !== this.game.cube.sizeGenerated ) {
+  
+          // The daily challenge is always a 3x3, whatever cube size the player normally uses.
+          if ( mode !== 'daily' ) throw new Error();
+  
+          this.game.cube.size = gameCubeData.size;
+          this.game.cube.reset();
+          this.game.cube.init();
+  
+        }
+  
+        this.game.mode = mode;
+        this.game.dailyDate = ( mode === 'daily' ) ? localStorage.getItem( 'theCube_dailyDate' ) : null;
   
         this.game.cube.loadFromData( gameCubeData );
   
@@ -3116,6 +3136,8 @@ const animationEngine = ( () => {
       localStorage.setItem( 'theCube_playing', gameInProgress );
       localStorage.setItem( 'theCube_savedState', JSON.stringify( gameCubeData ) );
       localStorage.setItem( 'theCube_time', gameTime );
+      localStorage.setItem( 'theCube_mode', this.game.mode );
+      localStorage.setItem( 'theCube_dailyDate', this.game.dailyDate || '' );
   
     }
   
@@ -3124,6 +3146,8 @@ const animationEngine = ( () => {
       localStorage.removeItem( 'theCube_playing' );
       localStorage.removeItem( 'theCube_savedState' );
       localStorage.removeItem( 'theCube_time' );
+      localStorage.removeItem( 'theCube_mode' );
+      localStorage.removeItem( 'theCube_dailyDate' );
   
     }
   
@@ -3222,7 +3246,7 @@ const animationEngine = ( () => {
     savePreferences() {
   
       const preferences = {
-        cubeSize: this.game.cube.size,
+        cubeSize: this.game.preferences.ranges ? this.game.preferences.ranges.size.value : this.game.cube.size,
         flipConfig: this.game.controls.flipConfig,
         dificulty: this.game.scrambler.dificulty,
         fov: this.game.world.fov,
@@ -3753,6 +3777,11 @@ const animationEngine = ( () => {
       this.newGame = false;
       this.saved = false;
   
+      this.mode = 'free';            // 'free' = random scramble, 'daily' = the daily challenge
+      this.dailyDate = null;         // date of the daily puzzle being played (YYYY-MM-DD)
+      this.nextScramble = undefined; // fixed scramble to use for the next new game
+      this.onSolved = null;          // called with { mode, date, size, time, best } when a puzzle is solved
+  
       this.storage.init();
       this.preferences.init();
       this.cube.init();
@@ -3878,6 +3907,65 @@ const animationEngine = ( () => {
 
     }
 
+    // Start (or resume) the daily challenge: a 3x3 with a fixed scramble generated from the date.
+    // Only from the main menu. Any other game in progress is discarded (the UI asks first).
+    startDaily( date, scramble ) {
+  
+      if ( this.state !== STATE.Menu || this.transition.activeTransitions > 0 ) return false;
+  
+      if ( ! ( this.saved && this.mode === 'daily' && this.dailyDate === date ) ) {
+  
+        this.cube.size = 3;
+        this.cube.reset();
+        this.cube.init();              // fresh, solved 3x3
+        this.timer.reset();
+        this.storage.clearGame();
+        this.saved = false;
+  
+        this.mode = 'daily';
+        this.dailyDate = date;
+        this.nextScramble = scramble;
+  
+      }
+  
+      this.game( SHOW );
+  
+      return true;
+  
+    }
+  
+    // Back to normal play at the player's own cube size. force = also drop whatever is on the cube.
+    restoreMode( force = false ) {
+  
+      const size = this.preferences.ranges.size.value;
+  
+      this.mode = 'free';
+      this.dailyDate = null;
+  
+      if ( force || this.cube.size !== size || this.cube.sizeGenerated !== size ) {
+  
+        this.cube.size = size;
+        this.cube.reset();
+        this.cube.init();
+  
+      }
+  
+    }
+  
+    // Throw away a daily challenge in progress (e.g. it is from a previous day). Main menu only.
+    discardDaily() {
+  
+      if ( this.mode !== 'daily' || this.state !== STATE.Menu ) return false;
+  
+      this.storage.clearGame();
+      this.saved = false;
+      this.timer.reset();
+      this.restoreMode( true );
+  
+      return true;
+  
+    }
+  
     // Android back button: step out of the current screen. Returns false at the main menu.
     back() {
 
@@ -3903,7 +3991,8 @@ const animationEngine = ( () => {
   
         if ( ! this.saved ) {
   
-          this.scrambler.scramble();
+          this.scrambler.scramble( this.nextScramble );
+          this.nextScramble = undefined;
           this.controls.scrambleCube();
           this.newGame = true;
   
@@ -4082,6 +4171,14 @@ const animationEngine = ( () => {
   
         this.bestTime = this.scores.addScore( this.timer.deltaTime );
   
+        if ( this.onSolved ) this.onSolved( {
+          mode: this.mode,
+          date: this.dailyDate,
+          size: this.cube.size,
+          time: this.timer.deltaTime,
+          best: this.bestTime,
+        } );
+  
         this.transition.zoom( STATE.Menu, 0 );
         this.transition.elevate( SHOW );
   
@@ -4106,6 +4203,7 @@ const animationEngine = ( () => {
   
           this.cube.reset();
           this.confetti.stop();
+          this.restoreMode();
   
           this.transition.stats( SHOW );
           this.transition.elevate( 0 );

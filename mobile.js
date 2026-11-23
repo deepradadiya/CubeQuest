@@ -43,6 +43,8 @@
     // Android hardware / gesture back: navigate the game's screens, exit only from the main menu.
     App.addListener( 'backButton', () => {
 
+      if ( window.CQUI && window.CQUI.back() ) return;   // a sheet / dialog / result card was open
+
       if ( ! game.back() ) App.exitApp();
 
     } );

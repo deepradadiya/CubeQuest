@@ -1,110 +1,153 @@
 # Cube Quest — mobile (iOS & Android)
 
 This branch (`mobile-version`) wraps the web game in native iOS and Android apps using
-[Capacitor](https://capacitorjs.com). The game code (`index.html`, `main.js`, `style.css`) is the
-same code as the web version; `main` is untouched.
+[Capacitor](https://capacitorjs.com), and adds **guest play, accounts (email or phone), player levels,
+a daily challenge and streaks**. `main` is untouched.
 
 ```
 index.html  main.js  style.css   the game (web)
-mobile.js   mobile.css           native glue: back button, pause timer in background, safe areas
-scripts/build-web.js             copies the game into www/ (what the apps bundle)
-scripts/generate-icon.js         draws the app icon + splash artwork into assets/
-capacitor.config.json            app id, name, splash/system-bar settings
+profile.js                       player rules: XP / levels, daily scramble, streaks (pure logic, unit-tested)
+cloud.js                         accounts + cloud save (Firebase Auth / Firestore via Capacitor plugins)
+app.js                           controller: profile, guest <-> account merge, sync
+ui.js  ui.css                    level / streak HUD, daily button, result card, profile + sign-in sheets
+mobile.js  mobile.css            native glue: back button, pause timer in background, safe areas
+firestore.rules  firebase.json   Firebase security rules + local emulator config
+scripts/                         build-web.js, generate-icon.js, dev-firebase-config.js, firebase-dev/ (placeholders)
+tests/                           unit tests for profile.js (npm test)
+capacitor.config.json            app id, name, splash, plugin settings
 ios/   android/                  the native projects (open these in Xcode / Android Studio)
 ```
-
-The game is fully offline (three.js is bundled, no network, no permissions requested).
 
 ## Requirements
 
 - Node 22+ (`npm install` once)
-- **iOS:** macOS + a current Xcode (built and tested here with Xcode 27.2; minimum iOS 15) and an Apple Developer account for the App Store
-- **Android:** Android Studio, and Java 21 or newer (Capacitor 8 needs it; Android Studio's bundled JDK works). Min Android 7.0 (API 24)
+- **iOS:** macOS + a current Xcode (built here with Xcode 27.2; minimum iOS 15) and an Apple Developer account
+- **Android:** Android Studio, Java 21 or newer. Min Android 7.0 (API 24), target API 36.
+  The Gradle wrapper is pinned to **9.1.0** (the Capacitor default, 8.14, cannot run on Java 25, which newer
+  Android Studio versions bundle). If you ever reset it, Gradle fails with "Unsupported class file major version 69".
 
 ## Everyday workflow
 
 ```bash
 npm install
+npm test           # unit tests for the level / streak / daily rules
 npm run ios        # copies the game into the native project and opens Xcode
 npm run android    # same, opens Android Studio
-npm run sync       # only copy the latest game code into both native projects
+npm run sync       # only copy the latest code into both native projects (also regenerates ios/.../symlinks)
 ```
 
-After editing `index.html` / `main.js` / `style.css` / `mobile.*`, run `npm run sync` and press Run
-in Xcode / Android Studio. `npm run serve` previews the game in a desktop browser at
-http://localhost:8080.
+## How the player systems work
 
-## Before the FIRST store upload — set your app identity
+| | |
+|---|---|
+| **Guest** | Everything works with no account. Progress is stored on the device. |
+| **XP per solve** | 2x2 = 10, 3x3 = 25, 4x4 = 60, 5x5 = 120 |
+| **Daily challenge** | One 3x3 puzzle per calendar day, the same for everyone (25-move scramble generated from the date, no server needed). Completing it gives **100 XP**, plus **+10 XP for each streak day after the first** (capped at +90). It always runs as a 3x3, then your own cube size comes back. |
+| **Streak** | Consecutive days with the daily done. It stays alive until the end of today. Finishing a puzzle just after midnight still counts for the day it was started. |
+| **Level** | Level L needs `50 x (L-1) x L` total XP: 100, 300, 600, 1000 ... Titles: Novice, Twister (5), Cuber (10), Speedcuber (15), Master (25), Legend (40). |
+| **Accounts** | Email + password, or phone number + SMS code. On first sign-in the guest's progress is **added** to the account (once). Signing out wipes the account's data from the device. |
+| **Cloud save** | Firestore `users/<uid>`. Two devices on one account merge by taking the higher XP and the union of daily records (never double counts). |
+| **Account deletion** | In-app (Profile > Delete account): removes the cloud save and the Firebase account. Required by Apple and Google. |
 
-The app id **cannot be changed after you publish**. It is currently the placeholder
-`com.cubequest.game`. Pick yours (reverse-domain, e.g. `com.yourname.cubequest`) and change it in:
+Change the numbers in `profile.js` (they are constants at the top) and `npm test` tells you what you broke.
+Days use the device's local date, so a player can cheat a streak by changing the phone clock. There are no
+leaderboards, so nothing is at stake; add server-side validation before you add any.
 
-1. `capacitor.config.json` → `appId`
-2. `android/app/build.gradle` → `namespace` and `applicationId`, and move
-   `android/app/src/main/java/com/cubequest/game/` to match the new package (+ the `package` line in `MainActivity.java`)
-3. Xcode → target **App** → *Signing & Capabilities* → Bundle Identifier
+## Turn on accounts (Firebase)
 
-Then `npm run sync`. The display name is "Cube Quest" (`capacitor.config.json`, `android/app/src/main/res/values/strings.xml`, `ios/App/App/Info.plist`).
+Until you do this, the app runs as a **guest-only** game (the Profile sheet says sign-in isn't available).
+Nothing else needs changing.
+
+1. [Firebase console](https://console.firebase.google.com) > create a project.
+2. **Authentication > Sign-in method:** enable **Email/Password** and **Phone**.
+3. **Firestore Database:** create it (production mode), then deploy the rules in this repo:
+   `npx firebase-tools login && npx firebase-tools deploy --only firestore:rules --project <your-project-id>`
+4. **Android:** add an Android app with your package name, download `google-services.json` into `android/app/`.
+   For phone sign-in also add your **SHA-1 and SHA-256** fingerprints (debug key, release key, and the Play App
+   Signing key once you have it). Get them with `cd android && ./gradlew signingReport`.
+5. **iOS:** add an iOS app with your bundle id, download `GoogleService-Info.plist`, and **drag it into the App target in
+   Xcode** ("Add to targets: App"). For phone sign-in on iOS you must also:
+   - Xcode > App target > Info > **URL Types** > add a URL Scheme equal to `REVERSED_CLIENT_ID` from that plist.
+     **This is mandatory:** without it Firebase's phone sign-in crashes the app. The build detects a missing scheme and
+     switches phone sign-in off (email keeps working) with a warning, so this can't ship broken by accident.
+   - Add the *Push Notifications* capability and upload an APNs auth key under Firebase > Project settings > Cloud
+     Messaging (Firebase uses silent push to verify real devices; see Firebase's "Phone Auth on iOS" guide).
+6. `npm run sync`, build, and run on a real device. SMS delivery costs money beyond Firebase's free quota (check current
+   pricing; it may require the Blaze plan).
+
+The app id / bundle id in Firebase must match the ones in the app (see "Before the first store upload").
+
+### Test accounts without a Firebase project (local emulator)
+
+```bash
+npm run dev:firebase-config          # drops PLACEHOLDER config files (project "demo-cubequest"); never overwrites real ones
+npm run emulators                    # Auth + Firestore on localhost (needs Java 21+, downloads on first run;
+                                     # if your default `java` is older, set JAVA_HOME to Android Studio's bundled JDK first)
+CQ_EMULATOR=1 npm run sync           # points the app at the emulator (Android emulator: 10.0.2.2, iOS simulator: localhost)
+```
+
+On iOS also drag the placeholder plist into the App target. The emulator "sends" SMS codes through
+`http://127.0.0.1:9099/emulator/v1/projects/demo-cubequest/verificationCodes`. **Never ship an emulator build:**
+`build-web.js` ignores any `demo-*` project unless `CQ_EMULATOR=1`, and prints a warning.
+
+## Before the FIRST store upload: set your app identity
+
+The app id **cannot be changed after you publish**. It is currently the placeholder `com.cubequest.game`.
+Pick yours (reverse-domain, e.g. `com.yourname.cubequest`) and change it in:
+
+1. `capacitor.config.json` > `appId`
+2. `android/app/build.gradle` > `namespace` and `applicationId`, and move
+   `android/app/src/main/java/com/cubequest/game/` to match (+ the `package` line in `MainActivity.java`)
+3. Xcode > target **App** > Signing & Capabilities > Bundle Identifier
+4. The Firebase apps (step 4 and 5 above) must use the same ids.
+
+Then `npm run sync`. Display name is "Cube Quest" (`capacitor.config.json`, `android/app/src/main/res/values/strings.xml`,
+`ios/App/App/Info.plist`).
 
 ## Icon and splash
 
-`npm run assets` regenerates every icon/splash size for both platforms from the artwork drawn in
-`scripts/generate-icon.js`. To use your own artwork instead, replace the PNGs in `assets/`
-(`icon-only.png` 1024², `icon-foreground.png`, `icon-background.png`, `splash.png` 2732²) and run
+`npm run assets` regenerates every icon/splash size from `scripts/generate-icon.js`. To use your own artwork, replace the
+PNGs in `assets/` (`icon-only.png` 1024², `icon-foreground.png`, `icon-background.png`, `splash.png` 2732²) and run
 `npx capacitor-assets generate --ios --android`.
 
 ## Release: Google Play (Android)
 
-1. Create a signing key **once** and back it up somewhere safe (if you lose it you cannot update the app):
+1. Create a signing key **once** and back it up (if you lose it you cannot update the app):
    ```bash
-   keytool -genkeypair -v -keystore ~/cubequest-release.jks -alias cubequest \
-     -keyalg RSA -keysize 2048 -validity 10000
+   keytool -genkeypair -v -keystore ~/cubequest-release.jks -alias cubequest -keyalg RSA -keysize 2048 -validity 10000
    ```
-2. Create `android/keystore.properties` (git-ignored):
-   ```
-   storeFile=/Users/you/cubequest-release.jks
-   storePassword=...
-   keyAlias=cubequest
-   keyPassword=...
-   ```
-3. Build the bundle:
+2. Create `android/keystore.properties` (git-ignored): `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
+3. Build the bundle (use Android Studio's JDK):
    ```bash
-   npm run sync
-   cd android
-   JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew bundleRelease
+   npm run sync && cd android && ./gradlew bundleRelease
    ```
-   Upload `android/app/build/outputs/bundle/release/app-release.aab` in Play Console.
-   (Opting in to Play App Signing, which Google asks for, is recommended.)
-4. For every update, increase `versionCode` (and `versionName`) in `android/app/build.gradle`.
-
-Target API is 36, which satisfies Google Play's current requirement.
+   Upload `android/app/build/outputs/bundle/release/app-release.aab`. Increase `versionCode` for every update.
 
 ## Release: App Store (iOS)
 
-1. `npm run ios`, select the **App** target → *Signing & Capabilities* → choose your Team.
-2. Set **Version** / **Build** (General tab); increase Build for every upload.
-3. Choose *Any iOS Device (arm64)* → **Product ▸ Archive** → **Distribute App ▸ App Store Connect**.
-4. Finish the listing in App Store Connect (screenshots, description, age rating, privacy).
+1. `npm run ios`, target **App** > Signing & Capabilities > choose your Team (the Keychain entitlement is already in place).
+2. Set **Version** / **Build** (increase Build for every upload).
+3. *Any iOS Device (arm64)* > **Product > Archive** > **Distribute App > App Store Connect**.
 
-`ITSAppUsesNonExemptEncryption` is already set to `false` (the game uses no encryption), so
-there is no export-compliance question on each upload.
+## Store checklist
 
-## Store listing checklist
+- **Privacy policy URL** (required by both stores). It must now say the app can collect: **email address or phone number,
+  a user id, and gameplay progress (XP, streak, solve times)** for accounts, stored in Google Firebase, used only to keep your
+  progress; guests send nothing. Declare the same in Play's **Data safety** form and Apple's **privacy labels**.
+- **Account deletion:** Apple needs it in the app (done). Google Play also asks for a **web page or email** where a player can
+  request deletion; add that URL in Play Console.
+- Sign in with Apple is *not* required (you only offer email and phone). It becomes required if you add Google/Facebook login.
+- Screenshots, descriptions, age rating. Avoid the trademarked word "Rubik's".
+- Check you have the right to publish the game code and assets. three.js is MIT; the embedded Bungee font is SIL OFL.
 
-- **Privacy policy URL** — required by both stores even for apps that collect nothing. The game
-  collects no data and uses no network; state is stored only on the device (`localStorage`).
-  Declare "no data collected" in Play's Data safety form and App Store privacy labels.
-- Screenshots (phone + tablet sizes), short/long description, age-rating questionnaire.
-- Avoid the trademarked word "Rubik's" in the name/description.
-- Check you have the right to publish the game code and assets. three.js is MIT; the embedded
-  Bungee font is SIL OFL — keep their notices if you redistribute.
+## Changes to the original game code (vs. `main`)
 
-## Notes on changes to the game code (vs. `main`)
-
-- `main.js`: `window.gameVersion` → `window.version`. The storage code read an undefined variable, so
-  saved games and preferences were wiped on every second launch.
-- `main.js`: `Tween` re-applies final values after a slow frame. Previously a long frame could leave a
-  button/text at a negative opacity (invisible) — it happened on a slow emulator and would on low-end phones.
-- `main.js`: added `Game.pause()/resume()` (stop the timer while the app is in the background) and
-  `Game.back()` (Android back button navigates menus; exits only from the main menu).
+- `main.js`: **animation bug fix.** `Tween` applied the eased value before clamping, so one slow frame (common on phones) could rotate
+  a cube layer by the wrong amount (a 300 ms hitch turned a quarter-turn into -3.5 turns), permanently corrupting the cube, or leave a
+  button invisible. The final step is now exact.
+- `main.js`: `window.gameVersion` was never defined (the game sets `window.version`), which wiped the saved game and preferences on
+  every second launch.
+- `main.js`: `savePreferences` saved the *current* cube size, so a 3x3 daily would have overwritten a saved 4x4 preference.
+- `main.js`: game `mode` (free / daily) saved with the game, `startDaily()`, `restoreMode()`, `discardDaily()`, an `onSolved` callback,
+  `pause()/resume()` (timer stops in the background), `back()` (Android back button).
 - `mobile.js` keeps the WebGL canvas in sync with its container (safe-area insets arrive after launch).
