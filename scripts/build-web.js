@@ -13,15 +13,15 @@ const out = path.join(root, 'www');
 
 const files = [
   ['index.html', 'index.html'],
-  ['main.js', 'main.js'],
+  ['style.css', 'style.css'],
   ['profile.js', 'profile.js'],
+  ['cube.js', 'cube.js'],
+  ['view.js', 'view.js'],
+  ['game.js', 'game.js'],
   ['cloud.js', 'cloud.js'],
   ['app.js', 'app.js'],
   ['ui.js', 'ui.js'],
   ['mobile.js', 'mobile.js'],
-  ['style.css', 'style.css'],
-  ['mobile.css', 'mobile.css'],
-  ['ui.css', 'ui.css'],
   ['node_modules/three/build/three.min.js', 'three.min.js'],
 ];
 

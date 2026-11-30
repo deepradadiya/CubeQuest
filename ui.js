@@ -1,5 +1,6 @@
-// Player UI (DOM): level / streak HUD, daily challenge button, result card, profile and sign-in sheets.
-// All state lives in CQApp (app.js); this file only renders it and forwards taps.
+// Cube Quest interface (DOM): home and play screens, result card, and the profile, sign-in, stats, settings
+// and licenses sheets. Game state lives in window.game (game.js), player state in CQApp (app.js);
+// this file only renders them and forwards taps.
 ( () => {
 
   'use strict';
@@ -8,9 +9,7 @@
   const P = window.CQProfile;
   const game = window.game;
 
-  if ( ! App || ! P || ! game ) return;
-
-  // ---- Tiny DOM helper -----------------------------------------------------------------------------
+  // ---- Tiny DOM helper -----------------------------------------------------------------------------------
 
   function h( tag, props, ...children ) {
 
@@ -29,7 +28,7 @@
 
     } );
 
-    children.flat().forEach( child => {
+    children.flat( 4 ).forEach( child => {
 
       if ( child == null || child === false ) return;
       node.appendChild( typeof child === 'string' ? document.createTextNode( child ) : child );
@@ -40,22 +39,54 @@
 
   }
 
-  // Material icons (Apache 2.0)
+  if ( ! game || ! App || ! P ) {
+
+    // The game could not start (no WebGL). Say so instead of showing a blank screen.
+    document.body.appendChild( h( 'div', { class: 'cq-fatal' },
+      h( 'b', { text: 'Cube Quest can\'t start' } ),
+      h( 'p', { text: 'This device doesn\'t support the 3D graphics the game needs.' } )
+    ) );
+    return;
+
+  }
+
+  // Material Design icons (Apache License 2.0)
   const ICONS = {
     flame: 'M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z',
     person: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
     check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
     close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+    back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+    undo: 'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
+    refresh: 'M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
+    play: 'M8 5v14l11-7z',
+    chevron: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+    trophy: 'M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z',
+    settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
   };
 
-  const icon = name => h( 'span', { html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[ name ] + '"/></svg>' } );
+  const icon = name => h( 'span', { class: 'cq-icon', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[ name ] + '"/></svg>' } );
 
-  const fmtTime = ms => {
+  // ---- Formatting ----------------------------------------------------------------------------------------
 
+  const pad = n => ( n < 10 ? '0' : '' ) + n;
+
+  // 0:07.4  /  12:03.9  /  1:02:03
+  function fmtClock( ms ) {
+
+    ms = Math.max( 0, ms || 0 );
+
+    const tenths = Math.floor( ms / 100 ) % 10;
     const s = Math.floor( ms / 1000 );
-    return Math.floor( s / 60 ) + ':' + ( s % 60 < 10 ? '0' : '' ) + ( s % 60 );
+    const m = Math.floor( s / 60 );
 
-  };
+    if ( m >= 60 ) return Math.floor( m / 60 ) + ':' + pad( m % 60 ) + ':' + pad( s % 60 );
+    return m + ':' + pad( s % 60 ) + '.' + tenths;
+
+  }
+
+  const fmtTime = ms => ms == null ? '-' : fmtClock( ms );
+  const sizeName = n => n + '×' + n;
 
   function untilMidnight() {
 
@@ -64,22 +95,28 @@
     const hours = Math.floor( ms / 3600000 );
     const minutes = Math.floor( ( ms % 3600000 ) / 60000 );
 
-    return ( hours > 0 ? hours + 'H ' : '' ) + minutes + 'M';
+    return ( hours > 0 ? hours + 'h ' : '' ) + minutes + 'm';
+
+  }
+
+  function dateLabel( key ) {
+
+    const [ y, m, d ] = String( key ).split( '-' ).map( Number );
+
+    try { return new Date( y, m - 1, d ).toLocaleDateString( undefined, { month: 'short', day: 'numeric' } ); }
+    catch ( e ) { return key; }
 
   }
 
   const accountName = user => user ? ( user.email || user.phoneNumber || 'Account' ) : 'Guest';
   const accountInitial = user => ( user && ( user.email || user.phoneNumber || '?' ).replace( /^\+/, '' )[ 0 ] || '' ).toUpperCase();
 
-  // ---- Root + toast ---------------------------------------------------------------------------------
+  // ---- Root + toast ----------------------------------------------------------------------------------------
 
   const root = h( 'div', { id: 'cq-root' } );
   document.body.appendChild( root );
 
-  // The game blocks touchmove on the document (no page scrolling); let our own panels scroll.
-  root.addEventListener( 'touchmove', event => event.stopPropagation(), { passive: true } );
-
-  const toastEl = h( 'div', { class: 'cq-toast' } );
+  const toastEl = h( 'div', { class: 'cq-toast', role: 'status' } );
   let toastTimer = 0;
 
   function toast( text ) {
@@ -91,7 +128,7 @@
 
   }
 
-  // ---- Menu HUD: level, streak, daily button -------------------------------------------------------------
+  // ---- Home screen ------------------------------------------------------------------------------------------
 
   const levelNum = h( 'div', { class: 'cq-badge' } );
   const levelTitle = h( 'div', { class: 'cq-chip__title' } );
@@ -107,11 +144,53 @@
     icon( 'flame' ), streakNum
   );
 
-  const hud = h( 'div', { class: 'cq-hud' }, levelChip, streakChip );
+  const sizeButtons = game.sizes.map( n => h( 'button', { text: sizeName( n ), 'aria-label': sizeName( n ) + ' cube', on: { click: () => game.selectSize( n ) } } ) );
+
+  const playTitle = h( 'div', { class: 'cq-play__title' } );
+  const playSub = h( 'div', { class: 'cq-play__sub' } );
+  const playBtn = h( 'button', { class: 'cq-play', on: { click: () => game.play() } }, icon( 'play' ), h( 'div', null, playTitle, playSub ) );
 
   const dailyTitle = h( 'div', { class: 'cq-daily__title' } );
   const dailySub = h( 'div', { class: 'cq-daily__sub' } );
-  const daily = h( 'button', { class: 'cq-daily', on: { click: () => onDailyTap() } }, dailyTitle, dailySub );
+  const dailyMark = h( 'span', { class: 'cq-daily__mark' } );
+  const dailyEnd = h( 'span', { class: 'cq-daily__end' } );
+  const dailyBtn = h( 'button', { class: 'cq-daily', on: { click: () => onDailyTap() } },
+    dailyMark, h( 'div', { class: 'cq-daily__text' }, dailyTitle, dailySub ), dailyEnd
+  );
+
+  const navButton = ( name, label, open ) => h( 'button', { class: 'cq-nav__btn', on: { click: open } }, icon( name ), h( 'span', { text: label } ) );
+
+  const homeSlot = h( 'div', { class: 'cq-slot' } );
+
+  const home = h( 'section', { class: 'cq-screen cq-home' },
+    h( 'div', { class: 'cq-top' }, levelChip, streakChip ),
+    h( 'h1', { class: 'cq-title' }, h( 'span', { text: 'Cube' } ), h( 'span', { text: 'Quest' } ) ),
+    homeSlot,
+    h( 'div', { class: 'cq-dock' },
+      h( 'div', { class: 'cq-sizes' }, sizeButtons ),
+      playBtn,
+      dailyBtn,
+      h( 'nav', { class: 'cq-nav' },
+        navButton( 'trophy', 'Stats', () => openStats() ),
+        navButton( 'settings', 'Settings', () => openSettings() ),
+        navButton( 'person', 'Profile', () => openProfile() )
+      )
+    )
+  );
+
+  function renderHome() {
+
+    const prefs = game.prefs;
+    const saved = game.savedGame( prefs.size );
+
+    sizeButtons.forEach( ( button, i ) => button.classList.toggle( 'is-active', game.sizes[ i ] === prefs.size ) );
+
+    playTitle.textContent = saved ? 'Continue' : 'Play';
+    playSub.textContent = saved
+      ? sizeName( prefs.size ) + '  ·  ' + fmtClock( saved.elapsed ).replace( /\.\d$/, '' ) + '  ·  ' + saved.moves + ( saved.moves === 1 ? ' move' : ' moves' )
+      : 'New ' + sizeName( prefs.size ) + ' puzzle';
+
+  }
 
   function renderHud() {
 
@@ -125,23 +204,28 @@
     streakNum.textContent = status.streak;
     streakChip.classList.toggle( 'is-off', status.streak === 0 );
 
-    daily.classList.toggle( 'is-done', status.done );
-    daily.classList.toggle( 'is-new', ! status.done && ! status.inProgress );
+    dailyBtn.classList.toggle( 'is-done', status.done );
+    dailyBtn.classList.toggle( 'is-new', ! status.done && ! status.inProgress );
+
+    dailyMark.textContent = '';
+    dailyMark.appendChild( icon( status.done ? 'check' : 'flame' ) );
+    dailyEnd.textContent = '';
+    if ( ! status.done ) dailyEnd.appendChild( icon( 'chevron' ) );
 
     if ( status.done ) {
 
       dailyTitle.textContent = 'Daily done';
-      dailySub.textContent = 'Next in ' + untilMidnight();
+      dailySub.textContent = 'Next puzzle in ' + untilMidnight();
 
     } else if ( status.inProgress ) {
 
       dailyTitle.textContent = 'Continue daily';
-      dailySub.textContent = 'Puzzle in progress';
+      dailySub.textContent = 'Today\'s puzzle is waiting';
 
     } else {
 
       dailyTitle.textContent = 'Daily challenge';
-      dailySub.textContent = status.streak > 0 ? 'Keep your ' + status.streak + ' day streak' : 'A new puzzle every day';
+      dailySub.textContent = status.streak > 0 ? 'Keep your ' + status.streak + ' day streak alive' : 'A new 3×3 every day';
 
     }
 
@@ -151,26 +235,125 @@
 
     const result = App.startDaily();
 
-    if ( result.ok ) return;
+    if ( ! result.ok && result.reason === 'done' ) toast( 'Done for today. Next puzzle in ' + untilMidnight() );
 
-    if ( result.reason === 'done' ) {
+  }
 
-      toast( 'Done for today. New challenge in ' + untilMidnight() );
+  // ---- Play screen --------------------------------------------------------------------------------------------
 
-    } else if ( result.reason === 'confirm' ) {
+  const playLabel = h( 'div', { class: 'cq-clock__label' } );
+  const timerEl = h( 'div', { class: 'cq-clock__time' } );
+  const movesEl = h( 'b' );
 
-      confirmDialog( {
-        title: 'Start the daily?',
-        body: 'Your game in progress will be lost.',
-        ok: 'Start daily',
-        cancel: 'Keep playing',
-      } ).then( yes => { if ( yes ) App.startDaily( { confirmed: true } ); } );
+  const homeBtn = h( 'button', { class: 'cq-round', 'aria-label': 'Home', on: { click: () => game.goHome() } }, icon( 'back' ) );
+
+  const undoBtn = h( 'button', { class: 'cq-tool', on: { click: () => game.undo() } }, icon( 'undo' ), h( 'span', { text: 'Undo' } ) );
+  const newBtn = h( 'button', { class: 'cq-tool', on: { click: () => onNewGame() } }, icon( 'refresh' ), h( 'span', { text: 'New' } ) );
+
+  const hint = h( 'div', { class: 'cq-hint' },
+    h( 'b', { text: 'Swipe a row' } ), ' to turn it.  ', h( 'b', { text: 'Swipe outside' } ), ' the cube to look around.'
+  );
+
+  const playSlot = h( 'div', { class: 'cq-slot' } );
+
+  const playScreen = h( 'section', { class: 'cq-screen cq-playscreen' },
+    h( 'div', { class: 'cq-topbar' },
+      homeBtn,
+      h( 'div', { class: 'cq-clock' }, playLabel, timerEl ),
+      h( 'div', { class: 'cq-moves' }, movesEl, h( 'span', { text: 'moves' } ) )
+    ),
+    playSlot,
+    hint,
+    h( 'div', { class: 'cq-tools' }, undoBtn, newBtn )
+  );
+
+  let timerLoop = 0;
+
+  function renderPlay() {
+
+    const daily = game.mode === 'daily';
+
+    playLabel.textContent = daily ? 'Daily  ·  ' + dateLabel( game.dailyDate ) : sizeName( game.size );
+    playScreen.classList.toggle( 'is-daily', daily );
+    movesEl.textContent = game.moves;
+    timerEl.textContent = fmtClock( game.elapsed() );
+
+    undoBtn.disabled = ! game.canUndo;
+    newBtn.disabled = game.busy || game.state !== game.PLAY;
+    newBtn.style.display = daily ? 'none' : '';
+
+    hint.classList.toggle( 'is-on', game.state === game.PLAY && ! game.busy && ! game.started && ! game.prefs.tutorial );
+
+    const ticking = game.state === game.PLAY;
+
+    if ( ticking && ! timerLoop ) timerLoop = setInterval( () => { timerEl.textContent = fmtClock( game.elapsed() ); }, 100 );
+    if ( ! ticking && timerLoop ) { clearInterval( timerLoop ); timerLoop = 0; }
+
+  }
+
+  function onNewGame() {
+
+    if ( ! game.started ) return game.newGame();
+
+    confirmDialog( {
+      title: 'New puzzle?',
+      body: 'Your progress on this cube will be lost.',
+      ok: 'New puzzle',
+      cancel: 'Keep playing',
+    } ).then( yes => { if ( yes ) game.newGame(); } );
+
+  }
+
+  // ---- Screens + where the cube goes ------------------------------------------------------------------------------
+
+  let lastState = - 1;
+
+  function renderScreens() {
+
+    const state = game.state;
+
+    home.classList.toggle( 'is-active', state === game.HOME );
+    playScreen.classList.toggle( 'is-active', state !== game.HOME );
+    playScreen.classList.toggle( 'is-solved', state === game.SOLVED );
+    playScreen.classList.toggle( 'is-busy', game.busy );
+
+    if ( state === game.HOME ) { renderHome(); renderHud(); }
+
+    renderPlay();
+
+    if ( state !== game.SOLVED && rewardOpen ) dismissReward();
+
+    if ( state !== lastState ) {
+
+      const first = lastState === - 1;
+      lastState = state;
+      requestAnimationFrame( () => updateFocus( first ? 0 : 450 ) );
 
     }
 
   }
 
-  // ---- Sheets ------------------------------------------------------------------------------------------
+  // The cube is drawn on a full-screen canvas behind the UI and fitted into the empty "slot" of the screen.
+  function updateFocus( duration = 0 ) {
+
+    const slot = game.state === game.HOME ? homeSlot : playSlot;
+    const rect = slot.getBoundingClientRect();
+    let bottom = rect.bottom;
+
+    // Lift the cube above the result card (unless that would leave it too little room, e.g. in landscape).
+    // Uses the card's layout position, not its on-screen one, which is offset while it slides in.
+    if ( rewardOpen ) {
+
+      const cardTop = rewardEl.offsetParent.getBoundingClientRect().top + rewardEl.offsetTop - 6;
+      if ( cardTop - rect.top > 200 ) bottom = Math.min( bottom, cardTop );
+
+    }
+
+    game.setFocus( rect.top, Math.max( rect.top + 80, bottom ), duration );
+
+  }
+
+  // ---- Sheets ------------------------------------------------------------------------------------------------------
 
   const backdrop = h( 'div', { class: 'cq-backdrop', on: { click: event => { if ( event.target === backdrop ) closeSheet(); } } } );
   let sheetName = null;
@@ -178,7 +361,7 @@
   function openSheet( name, content ) {
 
     backdrop.textContent = '';
-    backdrop.appendChild( h( 'div', { class: 'cq-panel', role: 'dialog' },
+    backdrop.appendChild( h( 'div', { class: 'cq-panel', role: 'dialog', 'aria-modal': 'true' },
       h( 'button', { class: 'cq-close', 'aria-label': 'Close', on: { click: () => closeSheet() } }, icon( 'close' ) ),
       content
     ) );
@@ -197,8 +380,19 @@
 
   }
 
+  // Re-render the open sheet in place (keeps the scroll position).
+  function refreshSheet( name, render ) {
+
+    if ( sheetName !== name ) return;
+
+    const scroll = backdrop.querySelector( '.cq-panel' ).scrollTop;
+    openSheet( name, render() );
+    backdrop.querySelector( '.cq-panel' ).scrollTop = scroll;
+
+  }
+
   // Small yes/no dialog layered above everything. Resolves true / false.
-  const confirmBackdrop = h( 'div', { class: 'cq-backdrop', style: 'z-index:2' } );
+  const confirmBackdrop = h( 'div', { class: 'cq-backdrop cq-backdrop--top' } );
   let answerConfirm = null;
 
   function confirmDialog( { title, body, ok, cancel, danger = false } ) {
@@ -210,10 +404,10 @@
       answerConfirm = done;
 
       confirmBackdrop.textContent = '';
-      confirmBackdrop.appendChild( h( 'div', { class: 'cq-panel' },
+      confirmBackdrop.appendChild( h( 'div', { class: 'cq-panel cq-panel--dialog', role: 'alertdialog' },
         h( 'div', { class: 'cq-h', text: title } ),
         h( 'p', { class: 'cq-p', style: 'margin-bottom:18px', text: body } ),
-        h( 'button', { class: 'cq-btn', style: danger ? 'background:#ef3923' : '', text: ok, on: { click: () => done( true ) } } ),
+        h( 'button', { class: 'cq-btn' + ( danger ? ' cq-btn--red' : '' ), text: ok, on: { click: () => done( true ) } } ),
         h( 'button', { class: 'cq-btn cq-btn--ghost', text: cancel, on: { click: () => done( false ) } } )
       ) );
 
@@ -223,7 +417,11 @@
 
   }
 
-  // ---- Profile sheet -----------------------------------------------------------------------------------
+  const segmented = ( options, active, pick ) => h( 'div', { class: 'cq-seg' },
+    options.map( ( [ value, label ] ) => h( 'button', { class: value === active ? 'is-active' : '', text: label, on: { click: () => pick( value ) } } ) )
+  );
+
+  // ---- Profile sheet ---------------------------------------------------------------------------------------------------
 
   const SYNC_TEXT = {
     idle: '',
@@ -258,15 +456,15 @@
     const cloudReady = !! ( App.cloud && App.cloud.available );
 
     const identity = h( 'div', { class: 'cq-who' },
-      h( 'div', { class: 'cq-badge', style: 'background:' + ( user ? 'var(--blue)' : 'rgba(7,13,21,.2)' ) }, user ? accountInitial( user ) : icon( 'person' ) ),
+      h( 'div', { class: 'cq-badge' + ( user ? '' : ' is-guest' ) }, user ? accountInitial( user ) : icon( 'person' ) ),
       h( 'div', null,
-        h( 'div', { class: 'cq-who__name' + ( user ? ' is-id' : '' ), text: user ? accountName( user ) : 'Guest' } ),
-        h( 'div', { class: 'cq-small cq-who__sub', text: user ? ( SYNC_TEXT[ App.sync ] || 'Signed in' ) : 'Playing without an account' } )
+        h( 'div', { class: 'cq-who__name', text: user ? accountName( user ) : 'Guest' } ),
+        h( 'div', { class: 'cq-small', text: user ? ( SYNC_TEXT[ App.sync ] || 'Signed in' ) : 'Playing without an account' } )
       )
     );
 
     const levelBlock = h( 'div', { class: 'cq-level' },
-      h( 'div', { class: 'cq-level__row' }, h( 'span', { text: 'Level ' + level.level + '  ' + level.title } ), h( 'span', { class: 'cq-small', text: level.xpIntoLevel + ' / ' + level.xpForNext + ' XP' } ) ),
+      h( 'div', { class: 'cq-level__row' }, h( 'b', { text: 'Level ' + level.level + '  ·  ' + level.title } ), h( 'span', { class: 'cq-small', text: level.xpIntoLevel + ' / ' + level.xpForNext + ' XP' } ) ),
       h( 'div', { class: 'cq-bar' }, h( 'i', { style: 'width:' + Math.round( level.progress * 100 ) + '%' } ) )
     );
 
@@ -281,7 +479,7 @@
 
     const week = h( 'div', null,
       h( 'div', { class: 'cq-small', text: 'Last 14 days' } ),
-      h( 'div', { class: 'cq-days', style: 'grid-template-columns:repeat(7,1fr)' }, dayDots( 14, profile.daily, status.date ) )
+      h( 'div', { class: 'cq-days' }, dayDots( 14, profile.daily, status.date ) )
     );
 
     const actions = [];
@@ -296,13 +494,13 @@
     } else if ( cloudReady ) {
 
       actions.push(
-        h( 'p', { class: 'cq-p', style: 'margin-bottom:12px', html: 'Sign in to <b>keep your level and streak</b> safe and use them on any device. Your progress so far comes with you.' } ),
+        h( 'p', { class: 'cq-p', style: 'margin-bottom:14px', html: 'Sign in to <b>keep your level and streak</b> safe and use them on any device. Your progress so far comes with you.' } ),
         h( 'button', { class: 'cq-btn', text: 'Sign in / Create account', on: { click: () => openAuth() } } )
       );
 
     } else {
 
-      actions.push( h( 'p', { class: 'cq-banner cq-p', text: 'Sign-in is not available in this build.' } ) );
+      actions.push( h( 'p', { class: 'cq-banner cq-p', text: 'Your progress is saved on this device.' } ) );
 
     }
 
@@ -310,23 +508,8 @@
 
   }
 
-  function openProfile() {
-
-    openSheet( 'profile', renderProfile() );
-
-  }
-
-  function refreshProfileSheet() {
-
-    if ( sheetName !== 'profile' ) return;
-
-    const panel = backdrop.querySelector( '.cq-panel' );
-    const scroll = panel.scrollTop;
-
-    openSheet( 'profile', renderProfile() );
-    backdrop.querySelector( '.cq-panel' ).scrollTop = scroll;
-
-  }
+  const openProfile = () => openSheet( 'profile', renderProfile() );
+  const refreshProfile = () => refreshSheet( 'profile', renderProfile );
 
   async function onSignOut() {
 
@@ -352,7 +535,7 @@
 
   }
 
-  // ---- Sign-in sheet -----------------------------------------------------------------------------------
+  // ---- Sign-in sheet ------------------------------------------------------------------------------------------------------
   // Built once and then updated in place, so the keyboard never loses focus.
 
   function openAuth() {
@@ -380,9 +563,8 @@
 
     const emailPane = h( 'div', null, field( 'Email', email ), field( 'Password', password ), signInBtn, createBtn, forgot );
     const phonePane = h( 'div', null, field( 'Phone number', phone ), sendBtn );
-    const codePane = h( 'div', null,
-      h( 'p', { class: 'cq-p', style: 'margin-bottom:12px' } ), field( 'Verification code', code ), verifyBtn, resend, change
-    );
+    const codeText = h( 'p', { class: 'cq-p', style: 'margin-bottom:12px' } );
+    const codePane = h( 'div', null, codeText, field( 'Verification code', code ), verifyBtn, resend, change );
 
     const tabEmail = h( 'button', { text: 'Email', on: { click: () => setTab( 'email' ) } } );
     const tabPhone = h( 'button', { text: 'Phone', on: { click: () => setTab( 'phone' ) } } );
@@ -413,7 +595,7 @@
       phonePane.style.display = state.tab === 'phone' && state.step === 'number' ? '' : 'none';
       codePane.style.display = state.tab === 'phone' && state.step === 'code' ? '' : 'none';
 
-      codePane.querySelector( 'p' ).textContent = 'We sent a code to ' + phone.value.trim() + '.';
+      codeText.textContent = 'We sent a code to ' + phone.value.trim() + '.';
 
     }
 
@@ -510,7 +692,7 @@
     const content = h( 'div', null,
       h( 'div', { class: 'cq-h', text: 'Sign in' } ),
       ready ? null : h( 'p', { class: 'cq-banner cq-p', text: 'Sign-in isn\'t set up in this build yet.' } ),
-      phoneOk ? h( 'div', { class: 'cq-tabs' }, tabEmail, tabPhone ) : null,
+      phoneOk ? h( 'div', { class: 'cq-seg', style: 'margin-bottom:18px' }, tabEmail, tabPhone ) : null,
       emailPane, phonePane, codePane,
       msg,
       h( 'button', { class: 'cq-link', text: 'Continue as guest', on: { click: () => closeSheet() } } )
@@ -523,9 +705,108 @@
 
   }
 
-  // ---- Result card (after a solve) --------------------------------------------------------------------------
+  // ---- Stats sheet -------------------------------------------------------------------------------------------------------------
 
-  const rewardEl = h( 'div', { class: 'cq-reward' } );
+  let statsSize = null;
+
+  function renderStats() {
+
+    const size = statsSize;
+    const s = game.stats( size );
+    const cell = ( value, label ) => h( 'div', { class: 'cq-stat' }, h( 'b', { text: value } ), h( 'span', { class: 'cq-small', text: label } ) );
+
+    return h( 'div', null,
+      h( 'div', { class: 'cq-h', text: 'Stats' } ),
+      segmented( game.sizes.map( n => [ n, sizeName( n ) ] ), size, n => { statsSize = n; refreshSheet( 'stats', renderStats ); } ),
+      h( 'div', { class: 'cq-stats', style: 'margin-top:16px' },
+        cell( fmtTime( s.best ), 'Best time' ),
+        cell( String( s.count ), 'Solves' ),
+        cell( fmtTime( s.ao5 ), 'Average of 5' ),
+        cell( fmtTime( s.ao12 ), 'Average of 12' )
+      ),
+      h( 'p', { class: 'cq-p', text: s.count ? 'Last solve: ' + fmtTime( s.last ) + '. Averages leave out your best and worst time.' : 'No ' + sizeName( size ) + ' solves yet. Your times will show up here.' } )
+    );
+
+  }
+
+  function openStats() {
+
+    statsSize = game.prefs.size;
+    openSheet( 'stats', renderStats() );
+
+  }
+
+  // ---- Settings + licenses -------------------------------------------------------------------------------------------------------
+
+  let appVersion = '';
+
+  function renderSettings() {
+
+    const prefs = game.prefs;
+
+    const themes = Object.keys( game.themes ).map( key => {
+
+      const theme = game.themes[ key ];
+      const hex = n => '#' + ( '00000' + n.toString( 16 ) ).slice( - 6 );
+
+      return h( 'button', { class: 'cq-theme' + ( prefs.theme === key ? ' is-active' : '' ), 'aria-label': theme.name, on: { click: () => { game.setPref( 'theme', key ); refreshSheet( 'settings', renderSettings ); } } },
+        h( 'span', { class: 'cq-theme__swatch', style: 'background:' + hex( theme.body ) },
+          [ 2, 4, 0, 5, 1, 3 ].map( face => h( 'i', { style: 'background:' + hex( theme.faces[ face ] ) } ) )
+        ),
+        h( 'span', { text: theme.name } )
+      );
+
+    } );
+
+    return h( 'div', null,
+      h( 'div', { class: 'cq-h', text: 'Settings' } ),
+      h( 'div', { class: 'cq-label', text: 'Turn speed' } ),
+      segmented( [ [ 'fast', 'Fast' ], [ 'normal', 'Normal' ], [ 'relaxed', 'Relaxed' ] ], prefs.speed, value => { game.setPref( 'speed', value ); refreshSheet( 'settings', renderSettings ); } ),
+      h( 'div', { class: 'cq-label', text: 'Colors' } ),
+      h( 'div', { class: 'cq-themes' }, themes ),
+      h( 'div', { class: 'cq-label', text: 'How to play' } ),
+      h( 'ul', { class: 'cq-howto' },
+        h( 'li', { text: 'Swipe across the cube to turn a row or column.' } ),
+        h( 'li', { text: 'Swipe outside the cube to rotate the whole cube.' } ),
+        h( 'li', { text: 'Make every face a single color. The clock starts with your first turn.' } ),
+        h( 'li', { text: 'Solve the daily challenge every day to grow your streak and earn bonus XP.' } )
+      ),
+      h( 'div', { class: 'cq-about' },
+        h( 'span', { text: 'Cube Quest' + ( appVersion ? '  ' + appVersion : '' ) } ),
+        h( 'button', { class: 'cq-link', text: 'Open-source licenses', on: { click: () => openSheet( 'licenses', renderLicenses() ) } } )
+      )
+    );
+
+  }
+
+  const openSettings = () => openSheet( 'settings', renderSettings() );
+
+  const MIT = 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.';
+
+  function renderLicenses() {
+
+    const item = ( name, notice ) => h( 'div', { class: 'cq-license' }, h( 'b', { text: name } ), h( 'span', { text: notice } ) );
+
+    return h( 'div', null,
+      h( 'div', { class: 'cq-h', text: 'Open-source licenses' } ),
+      h( 'p', { class: 'cq-p', style: 'margin-bottom:14px', text: 'Cube Quest is built with these open-source projects. Thank you to their authors.' } ),
+      item( 'three.js', 'Copyright © 2010-2018 three.js authors. MIT License.' ),
+      item( 'Capacitor', 'Copyright (c) 2017-present Drifty Co. MIT License.' ),
+      item( 'Capacitor App, Splash Screen', 'Copyright 2020-present Ionic. MIT License.' ),
+      item( 'Capacitor Firebase', 'Copyright 2022 Robin Genz. Apache License 2.0.' ),
+      item( 'Firebase SDKs', 'Copyright Google LLC. Apache License 2.0.' ),
+      item( 'Material Design icons', 'Copyright Google LLC. Apache License 2.0.' ),
+      h( 'div', { class: 'cq-label', text: 'MIT License' } ),
+      h( 'p', { class: 'cq-legal', text: MIT } ),
+      h( 'div', { class: 'cq-label', text: 'Apache License 2.0' } ),
+      h( 'p', { class: 'cq-legal', text: 'Licensed under the Apache License, Version 2.0. You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.' } )
+    );
+
+  }
+
+  // ---- Result card (after a solve) ------------------------------------------------------------------------------------------------
+
+  const rewardEl = h( 'div', { class: 'cq-reward', role: 'dialog' } );
   let rewardOpen = false;
   let rewardToken = 0;
 
@@ -542,40 +823,45 @@
     const lines = reward.breakdown.map( item => h( 'div', null, h( 'span', { text: item.label } ), h( 'span', { text: '+' + item.xp } ) ) );
 
     const rows = [
-      h( 'div', { class: 'cq-reward__top' },
-        h( 'div', { class: 'cq-reward__head' }, reward.isDaily ? 'Daily complete' : 'Solved', info.best ? h( 'span', { class: 'cq-tag', text: 'Best time' } ) : null )
-      ),
-      h( 'div', { class: 'cq-reward__time', text: fmtTime( info.time ) } ),
+      h( 'div', { class: 'cq-reward__head' }, reward.isDaily ? 'Daily complete' : sizeName( info.size ) + ' solved', info.best ? h( 'span', { class: 'cq-tag', text: 'New best' } ) : null ),
+      h( 'div', { class: 'cq-reward__time' }, fmtClock( info.time ), h( 'span', { text: info.moves + ( info.moves === 1 ? ' move' : ' moves' ) } ) ),
       h( 'div', { class: 'cq-reward__xp' }, h( 'span', { text: 'XP earned' } ), h( 'b', { text: '+' + reward.gained } ) ),
       h( 'div', { class: 'cq-reward__lines' }, lines ),
       h( 'div', { class: 'cq-bar' }, fill ),
-      h( 'div', { class: 'cq-level__row' }, h( 'span', { style: 'font-size:12px', text: 'Level ' + reward.after.level + '  ' + reward.after.title } ), xpText ),
+      h( 'div', { class: 'cq-level__row' }, h( 'span', { text: 'Level ' + reward.after.level + '  ·  ' + reward.after.title } ), xpText ),
       levelup,
     ];
 
     if ( reward.isDaily ) {
 
       rows.push(
-        h( 'div', { class: 'cq-streakrow' }, icon( 'flame' ), h( 'span', { text: reward.streak + ( reward.streak === 1 ? ' day streak' : ' day streak!' ) } ) ),
+        h( 'div', { class: 'cq-streakrow' }, icon( 'flame' ), h( 'span', { text: reward.streak + ' day streak' + ( reward.streak > 1 ? '!' : '' ) } ) ),
         h( 'div', { class: 'cq-days' }, dayDots( 7, App.profile.daily, App.today() ) )
       );
 
       if ( guest && cloudReady ) {
 
-        rows.push( h( 'button', { class: 'cq-nudge', text: 'Create an account to keep this streak safe, even if you change phones.', on: { click: () => { dismissReward(); openAuth(); } } } ) );
+        rows.push( h( 'button', { class: 'cq-nudge', text: 'Create an account to keep this streak safe, even if you change phones.', on: { click: () => { dismissReward(); game.goHome(); openAuth(); } } } ) );
 
       }
 
-    }
+      rows.push( h( 'button', { class: 'cq-btn', text: 'Done', on: { click: () => { dismissReward(); game.goHome(); } } } ) );
 
-    rows.push( h( 'button', { class: 'cq-btn', text: 'Continue', on: { click: onContinue } } ) );
+    } else {
+
+      rows.push( h( 'div', { class: 'cq-row' },
+        h( 'button', { class: 'cq-btn cq-btn--ghost', text: 'Home', on: { click: () => { dismissReward(); game.goHome(); } } } ),
+        h( 'button', { class: 'cq-btn', text: 'Play again', on: { click: () => { dismissReward(); game.newGame(); } } } )
+      ) );
+
+    }
 
     rewardEl.textContent = '';
     rows.forEach( row => rewardEl.appendChild( row ) );
 
     rewardOpen = true;
-    document.body.classList.add( 'cq-reward-open' );
     rewardEl.classList.add( 'is-open' );
+    requestAnimationFrame( () => updateFocus( 450 ) );
 
     // Animate the XP bar (through a level-up if there was one).
     const token = ++ rewardToken;
@@ -607,7 +893,7 @@
 
       }
 
-    }, 250 );
+    }, 300 );
 
   }
 
@@ -615,45 +901,28 @@
 
     rewardOpen = false;
     rewardToken ++;
-    document.body.classList.remove( 'cq-reward-open' );
     rewardEl.classList.remove( 'is-open' );
 
   }
 
-  // The game only accepts "next" once its own animations have settled.
-  function onContinue() {
-
-    let tries = 0;
-
-    const attempt = () => {
-
-      if ( game.state !== 2 ) return dismissReward();
-
-      if ( game.transition.activeTransitions > 0 && tries ++ < 30 ) return setTimeout( attempt, 150 );
-
-      game.complete( false );
-      dismissReward();
-
-    };
-
-    attempt();
-
-  }
+  // The card grows when "Level up" appears: keep the cube above it.
+  if ( window.ResizeObserver ) new ResizeObserver( () => { if ( rewardOpen ) updateFocus( 300 ); } ).observe( rewardEl );
 
   App.on( 'solved', result => {
 
-    setTimeout( () => { if ( game.state === 2 ) showReward( result ); }, 1500 );
+    // After the cube's celebration spin.
+    setTimeout( () => { if ( game.state === game.SOLVED ) showReward( result ); }, 1200 );
 
   } );
 
-  // Android back button: close the topmost sheet / dialog / result card before the game handles it.
+  // Android back button: close the topmost dialog / sheet / result card before the game handles it.
   window.CQUI = {
 
     back() {
 
       if ( answerConfirm ) { answerConfirm( false ); return true; }
       if ( sheetName !== null ) { closeSheet(); return true; }
-      if ( rewardOpen ) { onContinue(); return true; }
+      if ( rewardOpen ) { dismissReward(); game.goHome(); return true; }
 
       return false;
 
@@ -661,39 +930,37 @@
 
   };
 
-  // ---- Wiring ---------------------------------------------------------------------------------------------
+  // ---- Wiring -----------------------------------------------------------------------------------------------------------------------
 
-  root.append( h( 'div', { class: 'cq-safe' }, hud, daily, rewardEl, toastEl ), backdrop, confirmBackdrop );
+  root.append( h( 'div', { class: 'cq-safe' }, home, playScreen, rewardEl, toastEl ), backdrop, confirmBackdrop );
 
-  App.on( 'profile', () => { renderHud(); refreshProfileSheet(); } );
-  App.on( 'account', refreshProfileSheet );
-  App.on( 'sync', refreshProfileSheet );
+  game.on( 'state', renderScreens );
+  game.on( 'move', renderPlay );
+  game.on( 'change', () => { renderHome(); refreshSheet( 'settings', renderSettings ); } );
+  game.on( 'resize', () => updateFocus( 0 ) );
 
-  renderHud();
+  App.on( 'profile', () => { renderHud(); refreshProfile(); } );
+  App.on( 'account', refreshProfile );
+  App.on( 'sync', refreshProfile );
 
-  // Show the menu UI only on the main menu (after the game's intro) and not behind a sheet.
-  let shownAt = Date.now();
-  let lastState = -1;
+  renderScreens();
+
+  // Daily countdown + the date changing while the app is open.
   let lastDate = App.today();
 
   setInterval( () => {
 
-    const menu = game.state === 0;
-
-    if ( menu && lastState !== 0 ) shownAt = Date.now();
-    lastState = game.state;
-
-    const visible = menu && Date.now() - shownAt > 900;
-
-    hud.classList.toggle( 'is-visible', visible );
-    daily.classList.toggle( 'is-visible', visible );
-
-    if ( rewardOpen && game.state !== 2 ) dismissReward();
-
     if ( App.today() !== lastDate ) { lastDate = App.today(); App.refresh(); }
+    if ( game.state === game.HOME ) renderHud();
 
-  }, 150 );
+  }, 30000 );
 
-  setInterval( renderHud, 30000 );   // "Next in 5H 12M"
+  const AppPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+
+  if ( AppPlugin && AppPlugin.getInfo && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ) {
+
+    AppPlugin.getInfo().then( info => { appVersion = info.version + ' (' + info.build + ')'; } ).catch( () => {} );
+
+  }
 
 } )();

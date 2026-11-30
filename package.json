@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build-web.js",
     "sync": "npm run build && cap sync",
-    "assets": "node scripts/generate-icon.js && capacitor-assets generate --ios --android --iconBackgroundColor '#d1d5db' --splashBackgroundColor '#d1d5db'",
+    "assets": "node scripts/generate-icon.js && capacitor-assets generate --ios --android --iconBackgroundColor '#0a0e1f' --iconBackgroundColorDark '#0a0e1f' --splashBackgroundColor '#0a0e1f' --splashBackgroundColorDark '#0a0e1f'",
     "serve": "npm run build && python3 -m http.server 8080 --directory www",
     "ios": "npm run sync && cap open ios",
     "android": "npm run sync && cap open android",

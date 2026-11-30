@@ -52,30 +52,21 @@
         date: today,
         done,
         ms: app.profile.daily[ today ],
-        inProgress: !! ( game && game.saved && game.mode === 'daily' && game.dailyDate === today ),
+        inProgress: !! ( game && game.hasDaily( today ) ),
         streak: P.currentStreak( app.profile.daily, today ),
       };
 
     },
 
-    // Returns { ok } or { ok: false, reason: 'done' | 'confirm' | 'busy' }.
-    // 'confirm' = a normal game is in progress; call again with { confirmed: true } to discard it.
-    startDaily( { confirmed = false } = {} ) {
+    // Returns { ok } or { ok: false, reason: 'done' | 'busy' }. The daily has its own save slot,
+    // so a free game in progress is kept.
+    startDaily() {
 
-      const game = app.game;
       const status = app.dailyStatus();
 
       if ( status.done ) return { ok: false, reason: 'done' };
 
-      if ( ! status.inProgress ) {
-
-        if ( game.saved && ! confirmed ) return { ok: false, reason: 'confirm' };
-
-        // Whatever is in progress (a normal game, or a daily from an earlier day) is discarded.
-
-      }
-
-      const started = game.startDaily( status.date, P.dailyScramble( status.date ) );
+      const started = app.game.startDaily( status.date, P.dailyScramble( status.date ) );
 
       return started ? { ok: true } : { ok: false, reason: 'busy' };
 
@@ -84,9 +75,7 @@
     // Called on launch and whenever the app comes back: a daily left over from an earlier day is dropped.
     refresh() {
 
-      const game = app.game;
-
-      if ( game && game.mode === 'daily' && game.dailyDate !== app.today() && game.state === 0 ) game.discardDaily();
+      if ( app.game ) app.game.discardDaily( app.today() );
 
       emit( 'profile' );
 

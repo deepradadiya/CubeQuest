@@ -115,7 +115,7 @@
     const modifiers = [ '', '\'', '2' ];
     const moves = [];
 
-    // Same constraints as the game's own scrambler: never turn the same face as either of the previous two moves.
+    // Never turn the same face as either of the previous two moves (so no moves cancel out).
     while ( moves.length < DAILY_LENGTH ) {
 
       const move = faces[ Math.floor( random() * faces.length ) ] + modifiers[ Math.floor( random() * 3 ) ];

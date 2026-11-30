@@ -8,23 +8,24 @@ const sharp = require('sharp');
 const out = path.resolve(__dirname, '..', 'assets');
 fs.mkdirSync(out, { recursive: true });
 
-// Colours from the game's default "Cube" theme.
+// Colours of the game's "Classic" theme (view.js) and its night-sky background (style.css).
 const COLORS = {
-  W: '#fff7ff',
-  Y: '#ffef48',
-  R: '#ef3923',
-  B: '#41aac8',
-  O: '#ff8c0a',
-  G: '#82ca38',
-  body: '#08101a',
-  background: '#d1d5db',
+  W: '#f6f7fb',
+  Y: '#ffd21f',
+  R: '#ee3a43',
+  B: '#2f7cf6',
+  O: '#ff8a1f',
+  G: '#1fbf6a',
+  body: '#10131f',
+  background: '#0a0e1f',
+  glow: '#323a86',
 };
 
 // A scrambled-looking 3x3 for each visible face (rows top->bottom, columns left->right).
 const FACES = {
-  top: ['WRW', 'BWG', 'WOW'],
-  left: ['RWR', 'GRY', 'RBR'],
-  right: ['BYB', 'WBO', 'BGB'],
+  top: ['WGW', 'OWB', 'YWR'],
+  left: ['GGR', 'WGY', 'GBG'],
+  right: ['RYR', 'ORB', 'RWR'],
 };
 
 const COS30 = Math.sqrt(3) / 2;
@@ -87,7 +88,10 @@ async function render(name, size, content) {
 }
 
 (async () => {
-  const background = (size) => `<rect width="${size}" height="${size}" fill="${COLORS.background}"/>`;
+  const background = (size) =>
+    `<defs><radialGradient id="bg" cx="50%" cy="46%" r="62%">` +
+    `<stop offset="0" stop-color="${COLORS.glow}"/><stop offset="1" stop-color="${COLORS.background}"/></radialGradient></defs>` +
+    `<rect width="${size}" height="${size}" fill="url(#bg)"/>`;
   // The cube is 6 cells tall; `fraction` is how much of the canvas that height should fill.
   const cube = (size, fraction) => cubeSvg(size / 2, size / 2, (size * fraction) / 6);
 

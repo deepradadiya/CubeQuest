@@ -1,19 +1,22 @@
 # Cube Quest — mobile (iOS & Android)
 
-This branch (`mobile-version`) wraps the web game in native iOS and Android apps using
-[Capacitor](https://capacitorjs.com), and adds **guest play, accounts (email or phone), player levels,
-a daily challenge and streaks**. `main` is untouched.
+This branch (`mobile-version`) is the iOS and Android game, built with [Capacitor](https://capacitorjs.com):
+an original cube engine, **guest play, accounts (email or phone), player levels, a daily challenge and streaks**.
+`main` is untouched (it still holds the old web version).
 
 ```
-index.html  main.js  style.css   the game (web)
+index.html  style.css            page + all styles
+cube.js                          cube model: exact integer state, moves, scrambles, solved check (pure logic, unit-tested)
+view.js                          3D renderer (three.js): rounded pieces, turn animation, screen <-> cube mapping
+game.js                          game controller: touch controls, timer, undo, saved games, stats, settings
 profile.js                       player rules: XP / levels, daily scramble, streaks (pure logic, unit-tested)
 cloud.js                         accounts + cloud save (Firebase Auth / Firestore via Capacitor plugins)
-app.js                           controller: profile, guest <-> account merge, sync
-ui.js  ui.css                    level / streak HUD, daily button, result card, profile + sign-in sheets
-mobile.js  mobile.css            native glue: back button, pause timer in background, safe areas
+app.js                           player controller: profile, guest <-> account merge, sync
+ui.js                            screens: home, play, result card, profile / sign-in / stats / settings / licenses
+mobile.js                        native glue: Android back button, pause the clock in the background, splash
 firestore.rules  firebase.json   Firebase security rules + local emulator config
 scripts/                         build-web.js, generate-icon.js, dev-firebase-config.js, firebase-dev/ (placeholders)
-tests/                           unit tests for profile.js (npm test)
+tests/                           unit tests for cube.js and profile.js (npm test)
 capacitor.config.json            app id, name, splash, plugin settings
 ios/   android/                  the native projects (open these in Xcode / Android Studio)
 ```
@@ -30,11 +33,23 @@ ios/   android/                  the native projects (open these in Xcode / Andr
 
 ```bash
 npm install
-npm test           # unit tests for the level / streak / daily rules
+npm test           # unit tests: cube engine + level / streak / daily rules
+npm run serve      # quick look in a desktop browser at http://localhost:8080 (guest only)
 npm run ios        # copies the game into the native project and opens Xcode
 npm run android    # same, opens Android Studio
 npm run sync       # only copy the latest code into both native projects (also regenerates ios/.../symlinks)
 ```
+
+## How the game works
+
+- **Controls:** swipe across the cube to turn a row or column (it follows your finger and snaps to the nearest quarter
+  turn; a quick flick completes a short swipe). Swipe outside the cube to rotate the whole cube (not counted as a move).
+  Undo, new puzzle, and a clock that starts with your first turn and stops in the background.
+- **Sizes:** 2x2 to 5x5, each with its own saved game, plus a separate save for the daily challenge.
+- **Settings:** turn speed and four colour themes (`THEMES` in `view.js`). Stats per size: best, average of 5 / 12.
+- **Engine:** `cube.js` stores each piece as one of the 24 cube rotations with integer coordinates, so the state is exact
+  and can never drift; `npm test` checks it with classic identities (e.g. `R U` has order 105).
+- **Battery:** the 3D view only draws while something moves.
 
 ## How the player systems work
 
@@ -138,16 +153,10 @@ PNGs in `assets/` (`icon-only.png` 1024², `icon-foreground.png`, `icon-backgrou
   request deletion; add that URL in Play Console.
 - Sign in with Apple is *not* required (you only offer email and phone). It becomes required if you add Google/Facebook login.
 - Screenshots, descriptions, age rating. Avoid the trademarked word "Rubik's".
-- Check you have the right to publish the game code and assets. three.js is MIT; the embedded Bungee font is SIL OFL.
 
-## Changes to the original game code (vs. `main`)
+## Code ownership and licenses
 
-- `main.js`: **animation bug fix.** `Tween` applied the eased value before clamping, so one slow frame (common on phones) could rotate
-  a cube layer by the wrong amount (a 300 ms hitch turned a quarter-turn into -3.5 turns), permanently corrupting the cube, or leave a
-  button invisible. The final step is now exact.
-- `main.js`: `window.gameVersion` was never defined (the game sets `window.version`), which wiped the saved game and preferences on
-  every second launch.
-- `main.js`: `savePreferences` saved the *current* cube size, so a 3x3 daily would have overwritten a saved 4x4 preference.
-- `main.js`: game `mode` (free / daily) saved with the game, `startDaily()`, `restoreMode()`, `discardDaily()`, an `onSolved` callback,
-  `pause()/resume()` (timer stops in the background), `back()` (Android back button).
-- `mobile.js` keeps the WebGL canvas in sync with its container (safe-area insets arrive after launch).
+All game code on this branch (engine, controls, screens, styles, icon artwork) was written for Cube Quest; nothing from
+the original web version is used. The app uses the system font (no font files). Third-party code is open source and
+credited in the app (Settings > Open-source licenses): three.js and Capacitor (MIT), Capacitor Firebase plugins and
+Firebase SDKs (Apache 2.0), Material Design icons (Apache 2.0). If you add a library, add it to that screen (`ui.js`).
